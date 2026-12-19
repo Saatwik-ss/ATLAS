@@ -36,3 +36,7 @@ b.set(title='Partial replay priority versus round robin',ylabel='Simulated cycle
 b.legend(frameon=False,loc='lower right')
 
 fig.savefig("results/figure.svg",metadata={'Date':None})
+
+# Normalize path whitespace for clean text diffs across plotting backends.
+svg = Path("results/figure.svg")
+svg.write_text("\n".join(line.rstrip() for line in svg.read_text().splitlines())+"\n")
