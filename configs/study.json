@@ -1,0 +1,7 @@
+{
+  "machine": {"sms": 2, "issue": 2, "mshrs": 32, "age_limit": 64},
+  "workloads": ["tile","mixed","scatter","phase","barrier","hotcold","compute","stride1","stride8"],
+  "variants": {"base":{}, "wide":{"mshrs":96}, "small_cache":{"l1_sets":4}, "narrow":{"issue":1}, "limited":{"registers":8192}},
+  "seeds": [31,47,59,61,71,79,83,97],
+  "geometry": {"blocks":8, "warps":4, "rounds":9}
+}

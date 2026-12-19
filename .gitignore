@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.vvp
+*.vcd
+results/implementation/
+results/apogee.json
+program.hex
+events.json
+*.jou
+*.log
+.Xil/
+example/

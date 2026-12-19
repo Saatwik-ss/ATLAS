@@ -1,0 +1,21 @@
+name: Verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run checks
+        run: |
+          python -m unittest -v
+          python study.py one --trace configs/tiny.json
+          python study.py sweep
+          python study.py trend
+          python followup.py
+          python analyze.py
