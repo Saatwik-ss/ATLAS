@@ -1,18 +1,73 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ATLAS — GPU scheduling simulation</title>
-<style>
-:root{font-family:system-ui,sans-serif;color:#f2f7f1;background:#0d1918}*{box-sizing:border-box}body{margin:0}main{max-width:1050px;margin:auto;padding:36px 22px 70px}a{color:#b9ed88}nav{display:flex;justify-content:space-between;gap:20px;font-weight:700}h1{font-size:clamp(2.5rem,7vw,5.2rem);line-height:1;margin:80px 0 20px}h2{margin-top:55px}.lead{font-size:1.35rem;max-width:760px;color:#bfcec5}.tag{color:#aee894;letter-spacing:.16em;text-transform:uppercase;font-size:.8rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:38px 0}.card,.panel{background:#1b302c;border:1px solid #3b5b4e;border-radius:16px;padding:22px}.card strong{font-size:2rem;display:block;color:#b9ed88}.card span,.note{color:#b6cabe}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}select{font:inherit;background:#12231f;color:white;border:1px solid #718b78;border-radius:8px;padding:9px}.row{margin:20px 0}.row label{display:flex;justify-content:space-between;margin-bottom:6px}.track{background:#355448;border-radius:9px;height:22px;overflow:hidden}.bar{height:100%;background:linear-gradient(90deg,#5cc9b1,#c4eb84)}.negative{background:linear-gradient(90deg,#b5725c,#e6a887)}img{width:100%;background:white;border-radius:12px;padding:12px}code{background:#294139;padding:3px 6px;border-radius:4px}footer{margin-top:50px;color:#b6cabe}
-</style>
-<main><nav><span>ATLAS</span><a href="https://github.com/Saatwik-ss/ATLAS" id="repo">Source repository ↗</a></nav>
-<p class="tag" style="margin-top:80px">GPU model · memory · warp scheduling</p><h1>Which warp should issue next?</h1>
-<p class="lead">A timing model studies partial memory requests, block barriers, and cache contention. The project pairs synthetic scheduling sweeps with CUDA measurements that characterize the device.</p>
-<div class="grid"><div class="card"><strong>925</strong><span>discovery simulation runs</span></div><div class="card"><strong>432</strong><span>follow-up simulation runs</span></div><div class="card"><strong>12</strong><span>follow-up comparison cells</span></div></div>
-<h2>Explore the discovery sweep</h2><div class="panel"><div class="controls"><label for="variant">Model setup</label><select id="variant"></select><label for="workload">Workload</label><select id="workload"></select></div><div id="chart"></div><p class="note">Percent of model cycles saved against matched round robin runs. Positive values favor the candidate policy; negative values are regressions. Single-run deterministic cells are point estimates.</p></div>
-<h2>Measured trend and follow-up</h2><img src="figure.svg" alt="Measured GPU stride trend and follow-up scheduling results"><p class="note">CUDA probes measured memory behavior. Scheduling changes were tested only in the model, not on the GPU.</p>
-<h2>Run the simulation</h2><p>From the repository root; the model needs only Python 3.11:</p><p><code>python study.py one --trace configs/tiny.json</code><br><br><code>python study.py sweep</code></p><p><a href="https://github.com/Saatwik-ss/ATLAS#readme" id="readme">Model, data, and source ↗</a></p><footer>ATLAS · GPU scheduling study</footer></main>
-<script>
-const chart=document.querySelector('#chart'),variant=document.querySelector('#variant'),workload=document.querySelector('#workload');
-fetch('paired.csv').then(r=>r.text()).then(t=>{let [head,...lines]=t.trim().split(/\r?\n/),keys=head.split(','),rows=lines.map(l=>Object.fromEntries(l.split(',').map((v,i)=>[keys[i],v])));let variants=[...new Set(rows.map(x=>x.variant))],workloads=[...new Set(rows.map(x=>x.workload))];function options(el,values){el.replaceChildren(...values.map(x=>{let option=document.createElement('option');option.value=x;option.textContent=x.replaceAll('_',' ');return option}))}options(variant,variants);options(workload,workloads);workload.value='phase';
-function render(){let subset=rows.filter(x=>x.variant===variant.value&&x.workload===workload.value),max=Math.max(1,...subset.map(x=>Math.abs(+x.saved_pct)));chart.replaceChildren(...subset.map(x=>{let row=document.createElement('div');row.className='row';let label=document.createElement('label');label.textContent=x.policy;let value=document.createElement('b');value.textContent=(+x.saved_pct).toFixed(2)+'%';label.append(value);let track=document.createElement('div');track.className='track';let bar=document.createElement('div');bar.className='bar'+(+x.saved_pct<0?' negative':'');bar.style.width=(100*Math.abs(+x.saved_pct)/max)+'%';track.append(bar);row.append(label,track);return row}));}variant.addEventListener('change',render);workload.addEventListener('change',render);render();}).catch(()=>chart.textContent='Result data could not be loaded.');
-</script></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ATLAS · GPU warp scheduling</title>
+  <meta name="description" content="Explore how GPU warp scheduling affects nine simulated workloads, then compare the model with measured GPU memory timings.">
+  <link rel="stylesheet" href="atlas.css">
+  <script defer src="study.js"></script>
+</head>
+<body>
+<header>
+  <a class="mark" href="./" aria-label="ATLAS home">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7">
+      <g transform="rotate(30 20 20)"><circle cx="20" cy="20" r="18"/><ellipse cx="20" cy="20" rx="10" ry="18"/><path d="M20 2V38M2 20H38M5 10Q20 16 35 10M5 30Q20 24 35 30"/></g>
+    </svg>ATLAS
+  </a>
+  <nav><a href="#drain">Follow-up</a><a href="#test">GPU timings</a><a href="https://github.com/Saatwik-ss/ATLAS">GitHub ↗</a></nav>
+</header>
+<main>
+  <section class="opening">
+    <div class="lead">
+      <h1>Warp scheduling under memory pressure</h1>
+      <p>A GPU can track only so many memory misses at once. When the queue fills, which group of threads should go next?</p>
+      <p>ATLAS tests four alternatives to round robin across nine synthetic workloads. Select a result to inspect the policy and its effect.</p>
+    </div>
+    <div id="reading" aria-live="polite"></div>
+    <figure class="matrix">
+      <div class="top"><h2>Model cycles saved</h2><label>Setup <select id="variant" disabled>
+        <option value="base">Base</option><option value="wide">96 miss entries</option>
+        <option value="small_cache">Smaller L1</option><option value="narrow">Single issue</option>
+        <option value="limited">Fewer registers</option>
+      </select></label></div>
+      <div id="loading" role="status">Loading 925 simulation runs…</div>
+      <noscript>Enable JavaScript for the plots or open the study data below.</noscript>
+      <table id="heat" aria-label="Percent of cycles saved compared with round robin"></table>
+      <figcaption>
+        <div class="scale" aria-hidden="true"><span>Slower</span><div id="bins"></div><span>Faster</span></div>
+        <p id="setup"></p>
+      </figcaption>
+    </figure>
+  </section>
+  <section class="chapter" id="drain">
+    <div>
+      <h2>Finishing a load first</h2>
+      <p>In a second experiment, the drain policy gave partly issued loads priority over new requests. At 96 miss entries, the barrier workload saved 1.97% of cycles.</p>
+      <p>Only this result passed the 5% threshold after Holm correction across 12 comparisons. The model recorded less time waiting at barriers even as memory retries rose.</p>
+    </div>
+    <figure>
+      <div class="top"><h3>Drain vs. round robin</h3><label>Miss entries <select id="capacity"><option>16</option><option>32</option><option selected>96</option></select></label></div>
+      <div id="forest"></div>
+      <figcaption>Each dot shows mean cycles saved across 12 paired runs. Whiskers show individual 95% bootstrap intervals. The vertical line marks zero change.</figcaption>
+    </figure>
+  </section>
+  <section class="chapter" id="test">
+    <div>
+      <h2>Checking the model against hardware</h2>
+      <p>As the distance between memory reads grew, both the model and an RTX 4050 Laptop GPU took longer. At stride 8, the model predicted a 7.78× increase. The measured increase was 6.34×.</p>
+      <p>The CUDA probe measured memory access time. All scheduling experiments ran in simulation.</p>
+    </div>
+    <figure>
+      <h3>Time relative to stride 1</h3>
+      <div id="pairs"></div>
+      <figcaption>Filled circles show the GPU median over 15 rounds. Open circles show model ticks. Each series uses its own stride 1 time as the baseline.</figcaption>
+    </figure>
+  </section>
+</main>
+<footer>
+  <div><h2>Replay a trace</h2><p>From the project root with Python 3.11</p><code>python study.py one --trace configs/tiny.json</code></div>
+  <div><a href="https://github.com/Saatwik-ss/ATLAS/blob/main/docs/model.md">Model assumptions ↗</a><a href="https://github.com/Saatwik-ss/ATLAS/tree/main/results">Study data ↗</a></div>
+</footer>
+</body>
+</html>
